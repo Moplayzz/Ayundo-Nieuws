@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ayundo News - Master Edition</title>
+    <style>
+        :root { --p: #034EA2; --s: #00C6FF; --bg: #f4f7f9; --card: #ffffff; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); margin: 0; color: #333; overflow-x: hidden; }
+        
+        header { background: linear-gradient(135deg, var(--p), var(--s)); color: white; padding: 50px 20px; text-align: center; border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .status-bar { font-size: 12px; margin-top: 10px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff9f43; }
+        
+        .container { max-width: 650px; margin: -30px auto 100px; padding: 0 15px; }
+        .card { background: var(--card); border-radius: 25px; padding: 25px; margin-bottom: 25px; box-shadow: 0 8px 25px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.02); transition: 0.3s; }
+        
+        input, textarea { width: 100%; padding: 15px; margin: 10px 0; border-radius: 15px; border: 2px solid #eee; box-sizing: border-box; font-size: 16px; transition: 0.3s; }
+        input:focus { border-color: var(--p); outline: none; }
+        
+        button { width: 100%; padding: 16px; border-radius: 15px; border: none; background: var(--p); color: white; font-size: 17px; font-weight: 700; cursor: pointer; transition: 0.3s; }
+        button:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(3,78,162,0.2); }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+
+        .post { border-bottom: 1px solid #f0f0f0; padding-bottom: 25px; margin-bottom: 25px; animation: slideUp 0.5s ease forwards; }
+        .post:last-child { border-bottom: none; }
+        .post h2 { color: var(--p); margin: 8px 0; font-size: 26px; }
+        .post p { line-height: 1.7; color: #444; white-space: pre-wrap; }
+        .post img { width: 100%; border-radius: 20px; margin-top: 15px; display: block; }
+        
+        .btn-del { background: #ff4757; width: auto; font-size: 11px; padding: 6px 12px; float: right; border-radius: 8px; }
+        
+        #admin-panel, #login-panel { display: none; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Ayundo News 📰</h1>
+    <div class="status-bar"><div id="dot" class="dot"></div> <span id="stText">Verbinden...</span></div>
+</header>
+
+<div class="container">
+    <div id="login-panel" class="card" style="display: block;">
+        <h3 style="margin-top:0; text-align:center;">Beheerder Login</h3>
+        <input type="password" id="pass" placeholder="Wachtwoord...">
+        <button onclick="login()">Inloggen</button>
+    </div>
+
+    <div id="admin-panel" class="card">
+        <h3 style="margin-top:0;">✍️ Nieuw Bericht</h3>
+        <input type="text" id="t" placeholder="Titel">
+        <input type="text" id="img" placeholder="Foto URL (optioneel)">
+        <textarea id="b" rows="5" placeholder="Wat is het nieuws?"></textarea>
+        <button id="pub" onclick="send()">Publiceren</button>
+        <button onclick="logout()" style="background:#8e8e93; margin-top:10px;">Uitloggen</button>
+    </div>
+
+    <div id="feed-container" class="card">
+        <div id="feed"></div>
+    </div>
+</div>
+
+<script>
+    const CONFIG = {
+        id: "679b5d25ad19ca34f8f742f1",
+        key: "$2a$10$R9n5pD.T/6M6o8vB.k5Mh.W9F1lY7Nf1eS6p5v4r3q2w1z0y9x8w7",
+        url: "https://api.jsonbin.io/v3/b/"
+    };
+
+    function setStatus(txt, color) {
+        document.getElementById('stText').innerText = txt;
+        document.getElementById('dot').style.background = color;
+    }
+
+    function login() {
+        if(document.getElementById('pass').value === "Leerlingenraad") {
+            localStorage.setItem('ayundo_auth', 'ok');
+            check();
+        } else { alert("Fout!"); }
+    }
+
+    function logout() { localStorage.removeItem('ayundo_auth'); location.reload(); }
+
+    function check() {
+        const auth = localStorage.getItem('ayundo_auth') === 'ok';
+        document.getElementById('login-panel').style.display = auth ? 'none' : 'block';
+        document.getElementById('admin-panel').style.display = auth ? 'block' : 'none';
+        load();
+    }
+
+    async function load() {
+        try {
+            const r = await fetch(`${CONFIG.url}${CONFIG.id}/latest`, { headers: {"X-Master-Key": CONFIG.key}});
+            const d = await r.json();
+            const f = document.getElementById('feed');
+            const auth = localStorage.getItem('ayundo_auth') === 'ok';
+            f.innerHTML = "";
+            (d.record.posts || []).forEach((p, i) => {
+                f.innerHTML += `
+                    <div class="post">
+                        ${auth ? `<button class="btn-del" onclick="del(${i})">Wissen</button>` : ''}
+                        <small style="color:#aaa; font-weight:bold;">📅 ${p.d}</small>
+                        <h2>${p.t}</h2>
+                        <p>${p.b}</p>
+                        ${p.i ? `<img src="${p.i}">` : ''}
+                    </div>`;
+            });
+            setStatus("Live & Verbonden", "#2ecc71");
+        } catch (e) {
+            setStatus("Server druk... even geduld", "#ff9f43");
+            setTimeout(load, 3000);
+        }
+    }
+
+    async function send() {
+        const btn = document.getElementById('pub');
+        const t = document.getElementById('t').value;
+        const b = document.getElementById('b').value;
+        const i = document.getElementById('img').value;
+        if(!t || !b) return alert("Vul alles in!");
+
+        btn.disabled = true; btn.innerText = "Bezig met plaatsen...";
+        setStatus("Bezig met verzenden...", "#3498db");
+
+        try {
+            const r = await fetch(`${CONFIG.url}${CONFIG.id}/latest`, { headers: {"X-Master-Key": CONFIG.key}});
+            const d = await r.json();
+            let posts = d.record.posts || [];
+            posts.unshift({ t, b, i, d: new Date().toLocaleString('nl-NL') });
+
+            await fetch(`${CONFIG.url}${CONFIG.id}`, {
+                method: 'PUT',
+                headers: {"Content-Type": "application/json", "X-Master-Key": CONFIG.key},
+                body: JSON.stringify({ posts: posts })
+            });
+            location.reload();
+        } catch (e) {
+            alert("Fout! De server is te druk.");
+            btn.disabled = false; btn.innerText = "Publiceren";
+        }
+    }
+
+    async function del(idx) {
+        if(!confirm("Bericht verwijderen?")) return;
+        setStatus("Bezig met verwijderen...", "#e74c3c");
+        try {
+            const r = await fetch(`${CONFIG.url}${CONFIG.id}/latest`, { headers: {"X-Master-Key": CONFIG.key}});
+            const d = await r.json();
+            d.record.posts.splice(idx, 1);
+            await fetch(`${CONFIG.url}${CONFIG.id}`, {
+                method: 'PUT',
+                headers: {"Content-Type": "application/json", "X-Master-Key": CONFIG.key},
+                body: JSON.stringify({ posts: d.record.posts })
+            });
+            location.reload();
+        } catch (e) { alert("Kon niet verwijderen."); }
+    }
+
+    check();
+</script>
+</body>
+</html>
